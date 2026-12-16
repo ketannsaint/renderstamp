@@ -1,0 +1,33 @@
+{
+  "name": "renderstamp-cli",
+  "version": "1.0.0",
+  "description": "Official CLI for RenderStamp: authenticate, list templates, and render PDFs, images, Markdown, and LinkedIn carousels from your terminal or coding agent.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "renderstamp": "./dist/index.js",
+    "renderstamp-cli": "./dist/index.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "renderstamp": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --experimental-strip-types --test src/index.test.ts",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  }
+}

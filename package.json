@@ -1,0 +1,25 @@
+{
+  "name": "renderstamp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RenderStamp programmatic image, PDF, Markdown and carousel rendering platform",
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build:shared": "pnpm --filter @rendercraft/shared build",
+    "build:web": "pnpm --filter @rendercraft/web build",
+    "build": "pnpm build:shared && pnpm --filter renderstamp build && pnpm build:web && pnpm --filter n8n-nodes-renderstamp build",
+    "dev": "pnpm build:shared && pnpm --filter @rendercraft/worker dev",
+    "test": "pnpm build:shared && pnpm --filter @rendercraft/worker test",
+    "typecheck": "pnpm -r typecheck",
+    "deploy": "pnpm build && pnpm --filter @rendercraft/worker run deploy",
+    "clean": "pnpm -r clean"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

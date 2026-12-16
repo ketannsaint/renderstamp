@@ -1,0 +1,79 @@
+{
+  "name": "RenderStamp - Shopify product to branded promo ad PNG",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Shopify product -> branded promo ad PNG -> Slack\n\n1. **Shopify Trigger**: select your Shopify credential (`products/create`).\n2. **RenderStamp**: select your RenderStamp API credential. Uses `promo-banner` at 2x resolution.\n3. **Slack**: select your Slack credential and target channel.\n\nEach promo banner PNG costs 1 credit (0 credits on cache hit).",
+        "height": 300,
+        "width": 460,
+        "color": 5
+      },
+      "id": "1a020001-0000-4000-8000-000000000001",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-120, -260]
+    },
+    {
+      "parameters": {
+        "topic": "products/create"
+      },
+      "id": "1a020001-0000-4000-8000-000000000002",
+      "name": "Shopify Trigger",
+      "type": "n8n-nodes-base.shopifyTrigger",
+      "typeVersion": 1,
+      "position": [0, 120],
+      "webhookId": "2b020001-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const p = $json;\nconst variant = Array.isArray(p.variants) && p.variants[0] ? p.variants[0] : {};\nconst image = Array.isArray(p.images) && p.images[0] ? p.images[0].src : (p.image && p.image.src) || '';\nreturn {\n  json: {\n    title: p.title || 'New Arrival',\n    price: variant.price ? `$${variant.price}` : 'Limited Offer',\n    payload: {\n      badge: 'NEW DROP',\n      headline: p.title || 'New Arrival',\n      subheadline: variant.price ? `Now available for $${variant.price}` : 'Shop the latest release',\n      cta_text: 'Shop Now',\n      image_url: image\n    }\n  }\n};\n"
+      },
+      "id": "1a020001-0000-4000-8000-000000000003",
+      "name": "Map product promo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 120]
+    },
+    {
+      "parameters": {
+        "resource": "render",
+        "operation": "template",
+        "templateId": "promo-banner",
+        "dataMode": "json",
+        "dataJson": "={{ JSON.stringify($json.payload) }}",
+        "format": "png",
+        "output": "url",
+        "options": {}
+      },
+      "id": "1a020001-0000-4000-8000-000000000004",
+      "name": "Render promo PNG",
+      "type": "n8n-nodes-renderstamp.renderStamp",
+      "typeVersion": 1,
+      "position": [480, 120]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "name", "value": "marketing" },
+        "text": "=New promo ad generated for *{{ $('Map product promo').item.json.title }}* ({{ $('Map product promo').item.json.price }}):\n{{ $json.url }}"
+      },
+      "id": "1a020001-0000-4000-8000-000000000005",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [720, 120]
+    }
+  ],
+  "connections": {
+    "Shopify Trigger": { "main": [[{ "node": "Map product promo", "type": "main", "index": 0 }]] },
+    "Map product promo": { "main": [[{ "node": "Render promo PNG", "type": "main", "index": 0 }]] },
+    "Render promo PNG": { "main": [[{ "node": "Post to Slack", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": { "executionOrder": "v1", "saveManualExecutions": true, "callerPolicy": "workflowsFromSameOwner" },
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}

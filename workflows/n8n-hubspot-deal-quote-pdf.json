@@ -1,0 +1,90 @@
+{
+  "name": "RenderStamp - HubSpot deal to branded quote PDF",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## HubSpot deal -> branded quote PDF -> Gmail\n\n1. **HubSpot Trigger**: select your HubSpot credential (`deal.propertyChange` on `dealstage`).\n2. **RenderStamp**: renders `quote-clean` as an A4 PDF (1 credit).\n3. **Gmail**: sends the quote PDF to the deal contact.",
+        "height": 300,
+        "width": 460,
+        "color": 5
+      },
+      "id": "1a060001-0000-4000-8000-000000000001",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-120, -260]
+    },
+    {
+      "parameters": {
+        "eventsUi": {
+          "eventValues": [{ "name": "deal.propertyChange", "propertyName": "dealstage" }]
+        }
+      },
+      "id": "1a060001-0000-4000-8000-000000000002",
+      "name": "HubSpot Trigger",
+      "type": "n8n-nodes-base.hubspotTrigger",
+      "typeVersion": 1,
+      "position": [0, 120],
+      "webhookId": "2b060001-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const d = $json;\nconst amount = Number(d.amount || 2400);\nconst quoteNo = `Q-${String(d.dealId || d.objectId || Date.now()).slice(-6)}`;\nconst email = d.contact_email || 'buyer@example.com';\nreturn {\n  json: {\n    email,\n    quote_number: quoteNo,\n    deal_name: d.dealname || 'Enterprise Plan',\n    file_name: `${quoteNo}.pdf`,\n    quote: {\n      quote_number: quoteNo,\n      issue_date: new Date().toISOString().slice(0, 10),\n      valid_until: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),\n      currency_code: 'USD',\n      client: { name: d.company_name || 'Prospect', email },\n      items: [{ description: d.dealname || 'Annual Subscription', quantity: 1, unit_price: amount, amount }],\n      subtotal: amount,\n      total: amount,\n      notes: 'Valid for 14 days. Reply to accept this quote.'\n    }\n  }\n};\n"
+      },
+      "id": "1a060001-0000-4000-8000-000000000003",
+      "name": "Map deal to quote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 120]
+    },
+    {
+      "parameters": {
+        "resource": "render",
+        "operation": "template",
+        "templateId": "quote-clean",
+        "dataMode": "json",
+        "dataJson": "={{ JSON.stringify($json.quote) }}",
+        "format": "pdf",
+        "output": "binary",
+        "binaryPropertyName": "quote",
+        "options": {
+          "fileName": "={{ $json.file_name }}"
+        }
+      },
+      "id": "1a060001-0000-4000-8000-000000000004",
+      "name": "Render quote PDF",
+      "type": "n8n-nodes-renderstamp.renderStamp",
+      "typeVersion": 1,
+      "position": [480, 120]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Map deal to quote').item.json.email }}",
+        "subject": "=Quote {{ $('Map deal to quote').item.json.quote_number }} - {{ $('Map deal to quote').item.json.deal_name }}",
+        "emailType": "html",
+        "message": "=<p>Hello,</p><p>Please find attached your quote <strong>{{ $('Map deal to quote').item.json.quote_number }}</strong> for {{ $('Map deal to quote').item.json.deal_name }}.</p>",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [{ "property": "quote" }]
+          }
+        }
+      },
+      "id": "1a060001-0000-4000-8000-000000000005",
+      "name": "Email quote",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [720, 120]
+    }
+  ],
+  "connections": {
+    "HubSpot Trigger": { "main": [[{ "node": "Map deal to quote", "type": "main", "index": 0 }]] },
+    "Map deal to quote": { "main": [[{ "node": "Render quote PDF", "type": "main", "index": 0 }]] },
+    "Render quote PDF": { "main": [[{ "node": "Email quote", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": { "executionOrder": "v1", "saveManualExecutions": true, "callerPolicy": "workflowsFromSameOwner" },
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}

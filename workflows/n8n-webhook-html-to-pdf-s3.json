@@ -1,0 +1,72 @@
+{
+  "name": "RenderStamp - Webhook HTML to Zero-Retention PDF in S3",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Webhook HTML -> Zero-Retention PDF -> AWS S3\n\n1. **Webhook**: POST `{ \"html\": \"<h1>...</h1>\", \"filename\": \"doc.pdf\" }`.\n2. **RenderStamp**: renders HTML to PDF with `zeroRetention: true` (Growth/Scale) so no PII is stored on RenderStamp.\n3. **AWS S3**: uploads the binary PDF directly to your own bucket.",
+        "height": 300,
+        "width": 460,
+        "color": 5
+      },
+      "id": "1a100001-0000-4000-8000-000000000001",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-120, -260]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "render-html-s3",
+        "options": {}
+      },
+      "id": "1a100001-0000-4000-8000-000000000002",
+      "name": "HTML Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 120],
+      "webhookId": "2b100001-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "resource": "render",
+        "operation": "html",
+        "html": "={{ $json.body ? $json.body.html : $json.html }}",
+        "format": "pdf",
+        "output": "binary",
+        "binaryPropertyName": "pdf",
+        "options": {
+          "zeroRetention": true,
+          "fileName": "={{ ($json.body && $json.body.filename) || $json.filename || 'document.pdf' }}"
+        }
+      },
+      "id": "1a100001-0000-4000-8000-000000000003",
+      "name": "Render Zero-Retention PDF",
+      "type": "n8n-nodes-renderstamp.renderStamp",
+      "typeVersion": 1,
+      "position": [240, 120]
+    },
+    {
+      "parameters": {
+        "operation": "upload",
+        "bucketName": "your-private-pdfs-bucket",
+        "fileName": "={{ ($('HTML Webhook').item.json.body && $('HTML Webhook').item.json.body.filename) || $('HTML Webhook').item.json.filename || 'document.pdf' }}",
+        "binaryPropertyName": "pdf"
+      },
+      "id": "1a100001-0000-4000-8000-000000000004",
+      "name": "Upload to S3",
+      "type": "n8n-nodes-base.awsS3",
+      "typeVersion": 2,
+      "position": [480, 120]
+    }
+  ],
+  "connections": {
+    "HTML Webhook": { "main": [[{ "node": "Render Zero-Retention PDF", "type": "main", "index": 0 }]] },
+    "Render Zero-Retention PDF": { "main": [[{ "node": "Upload to S3", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": { "executionOrder": "v1", "saveManualExecutions": true, "callerPolicy": "workflowsFromSameOwner" },
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}
