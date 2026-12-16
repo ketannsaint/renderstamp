@@ -1,0 +1,20 @@
+{
+  "name": "@rendercraft/embed",
+  "version": "1.0.0",
+  "description": "Zero-dependency embed SDK for embedding RenderStamp Studio & Template Editor in any web app.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "files": ["dist"],
+  "license": "MIT"
+}

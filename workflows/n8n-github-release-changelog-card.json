@@ -1,0 +1,81 @@
+{
+  "name": "RenderStamp - GitHub release to social changelog card PNG",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## GitHub release -> 2x social changelog card PNG -> Slack\n\n1. **GitHub Trigger**: select your GitHub credential and repository (`release` event).\n2. **RenderStamp**: renders `og-blog-dark` at 1200x630 `@2x` PNG (1 credit).\n3. **Slack**: posts the release card URL to `#announcements`.",
+        "height": 300,
+        "width": 460,
+        "color": 5
+      },
+      "id": "1a090001-0000-4000-8000-000000000001",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-120, -260]
+    },
+    {
+      "parameters": {
+        "owner": { "__rl": true, "mode": "name", "value": "" },
+        "repository": { "__rl": true, "mode": "name", "value": "" },
+        "events": ["release"]
+      },
+      "id": "1a090001-0000-4000-8000-000000000002",
+      "name": "GitHub Release Trigger",
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [0, 120],
+      "webhookId": "2b090001-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const rel = $json.release || $json;\nconst repo = ($json.repository && $json.repository.full_name) || 'renderstamp/renderstamp';\nconst tag = rel.tag_name || 'v1.0.0';\nreturn {\n  json: {\n    tag,\n    repo,\n    payload: {\n      title: `${repo} ${tag} Released`,\n      excerpt: String(rel.name || rel.body || 'New release with performance and reliability improvements.').slice(0, 140),\n      category: 'RELEASE',\n      author_name: (rel.author && rel.author.login) || 'Engineering'\n    }\n  }\n};\n"
+      },
+      "id": "1a090001-0000-4000-8000-000000000003",
+      "name": "Map release",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 120]
+    },
+    {
+      "parameters": {
+        "resource": "render",
+        "operation": "template",
+        "templateId": "og-blog-dark",
+        "dataMode": "json",
+        "dataJson": "={{ JSON.stringify($json.payload) }}",
+        "format": "png",
+        "output": "url",
+        "options": {}
+      },
+      "id": "1a090001-0000-4000-8000-000000000004",
+      "name": "Render changelog PNG",
+      "type": "n8n-nodes-renderstamp.renderStamp",
+      "typeVersion": 1,
+      "position": [480, 120]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "name", "value": "announcements" },
+        "text": "=Release card for *{{ $('Map release').item.json.repo }} {{ $('Map release').item.json.tag }}*:\n{{ $json.url }}"
+      },
+      "id": "1a090001-0000-4000-8000-000000000005",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [720, 120]
+    }
+  ],
+  "connections": {
+    "GitHub Release Trigger": { "main": [[{ "node": "Map release", "type": "main", "index": 0 }]] },
+    "Map release": { "main": [[{ "node": "Render changelog PNG", "type": "main", "index": 0 }]] },
+    "Render changelog PNG": { "main": [[{ "node": "Post to Slack", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": { "executionOrder": "v1", "saveManualExecutions": true, "callerPolicy": "workflowsFromSameOwner" },
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}

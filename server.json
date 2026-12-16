@@ -1,0 +1,33 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.renderstamp/mcp",
+  "title": "RenderStamp",
+  "description": "Programmatic PDF, image, Markdown report, and LinkedIn carousel rendering via 22 MCP tools with OAuth 2.1 and Brand Kits.",
+  "version": "2.1.0",
+  "websiteUrl": "https://renderstamp.com/mcp",
+  "repository": {
+    "url": "https://github.com/ketannsaint/renderstamp",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://renderstamp.com/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://renderstamp.com/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer rc_live_... API key (optional if authenticating via OAuth 2.1 PKCE)",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

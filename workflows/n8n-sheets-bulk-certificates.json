@@ -1,0 +1,98 @@
+{
+  "name": "RenderStamp - Google Sheets to bulk certificate PDFs",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Google Sheets -> bulk certificate PDFs -> Gmail\n\nSheet columns (row 1): `recipient_name`, `recipient_email`, `course_name`, `completion_date`, `instructor_name`, `certificate_id`.\n\n1. Select your Google Sheets credential and spreadsheet in **Read graduates**.\n2. Select your RenderStamp credential (free key at renderstamp.com/app/api-keys).\n3. Select your Gmail credential.\n\nEach certificate PDF costs 1 credit (0 credits on cache hit).",
+        "height": 340,
+        "width": 500,
+        "color": 5
+      },
+      "id": "1a010001-0000-4000-8000-000000000001",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-140, -300]
+    },
+    {
+      "parameters": {},
+      "id": "1a010001-0000-4000-8000-000000000002",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 120]
+    },
+    {
+      "parameters": {
+        "documentId": { "__rl": true, "mode": "url", "value": "" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Graduates" },
+        "options": {}
+      },
+      "id": "1a010001-0000-4000-8000-000000000003",
+      "name": "Read graduates",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [220, 120]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const r = $json;\nconst email = String(r.recipient_email || '').trim();\nif (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {\n  throw new Error(`Invalid email for ${r.recipient_name || 'row'}`);\n}\nreturn {\n  json: {\n    email,\n    recipient_name: r.recipient_name || 'Graduate',\n    course_name: r.course_name || 'Course Completion',\n    file_name: `certificate-${String(r.certificate_id || r.recipient_name || 'cert').replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf`,\n    payload: {\n      recipient_name: r.recipient_name || 'Graduate',\n      course_name: r.course_name || 'Course Completion',\n      completion_date: r.completion_date || new Date().toISOString().slice(0, 10),\n      instructor_name: r.instructor_name || 'Program Director',\n      certificate_id: r.certificate_id || `CERT-${Date.now()}`\n    }\n  }\n};\n"
+      },
+      "id": "1a010001-0000-4000-8000-000000000004",
+      "name": "Map certificate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 120]
+    },
+    {
+      "parameters": {
+        "resource": "render",
+        "operation": "template",
+        "templateId": "certificate-classic",
+        "dataMode": "json",
+        "dataJson": "={{ JSON.stringify($json.payload) }}",
+        "format": "pdf",
+        "output": "binary",
+        "binaryPropertyName": "certificate",
+        "options": {
+          "fileName": "={{ $json.file_name }}"
+        }
+      },
+      "id": "1a010001-0000-4000-8000-000000000005",
+      "name": "Render certificate PDF",
+      "type": "n8n-nodes-renderstamp.renderStamp",
+      "typeVersion": 1,
+      "position": [680, 120]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Map certificate').item.json.email }}",
+        "subject": "=Your certificate for {{ $('Map certificate').item.json.course_name }}",
+        "emailType": "html",
+        "message": "=<p>Hi {{ $('Map certificate').item.json.recipient_name }},</p><p>Congratulations on completing <strong>{{ $('Map certificate').item.json.course_name }}</strong>! Your official PDF certificate is attached.</p>",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [{ "property": "certificate" }]
+          }
+        }
+      },
+      "id": "1a010001-0000-4000-8000-000000000006",
+      "name": "Email certificate",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [920, 120]
+    }
+  ],
+  "connections": {
+    "Start": { "main": [[{ "node": "Read graduates", "type": "main", "index": 0 }]] },
+    "Read graduates": { "main": [[{ "node": "Map certificate", "type": "main", "index": 0 }]] },
+    "Map certificate": { "main": [[{ "node": "Render certificate PDF", "type": "main", "index": 0 }]] },
+    "Render certificate PDF": { "main": [[{ "node": "Email certificate", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": { "executionOrder": "v1", "saveManualExecutions": true, "callerPolicy": "workflowsFromSameOwner" },
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}

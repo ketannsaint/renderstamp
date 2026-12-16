@@ -1,0 +1,54 @@
+{
+  "name": "n8n-nodes-renderstamp",
+  "version": "1.0.0",
+  "description": "n8n community node for RenderStamp: render branded PDFs and images from templates, HTML, Markdown and LinkedIn carousels",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "renderstamp",
+    "pdf",
+    "html-to-pdf",
+    "markdown-to-pdf",
+    "image-generation",
+    "og-image",
+    "carousel"
+  ],
+  "license": "MIT",
+  "homepage": "https://renderstamp.com/integrations/n8n",
+  "author": {
+    "name": "RenderStamp",
+    "url": "https://renderstamp.com"
+  },
+  "engines": {
+    "node": ">=20.15.0"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && node -e \"const fs=require('node:fs');fs.mkdirSync('dist/nodes/RenderStamp',{recursive:true});fs.copyFileSync('nodes/RenderStamp/renderstamp.svg','dist/nodes/RenderStamp/renderstamp.svg')\"",
+    "dev": "tsc -p tsconfig.json --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepublishOnly": "pnpm run build"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": [
+      "dist/credentials/RenderStampApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/RenderStamp/RenderStamp.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "n8n-workflow": "2.11.1",
+    "typescript": "^5.9.3"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}

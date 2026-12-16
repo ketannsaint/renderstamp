@@ -1,0 +1,88 @@
+{
+  "name": "RenderStamp - Calendly booking to event ticket PDF",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Calendly booking -> branded event ticket PDF -> Gmail\n\n1. **Calendly Trigger**: select your Calendly credential (`invitee.created`).\n2. **RenderStamp**: renders `ticket-event` as a PDF pass (1 credit).\n3. **Gmail**: emails the pass directly to the attendee.",
+        "height": 300,
+        "width": 460,
+        "color": 5
+      },
+      "id": "1a080001-0000-4000-8000-000000000001",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-120, -260]
+    },
+    {
+      "parameters": {
+        "events": ["invitee.created"]
+      },
+      "id": "1a080001-0000-4000-8000-000000000002",
+      "name": "Calendly Trigger",
+      "type": "n8n-nodes-base.calendlyTrigger",
+      "typeVersion": 1,
+      "position": [0, 120],
+      "webhookId": "2b080001-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const payload = $json.payload || $json;\nconst email = payload.email || '';\nconst name = payload.name || 'Guest';\nconst eventName = (payload.scheduled_event && payload.scheduled_event.name) || 'Live Session';\nconst startTime = (payload.scheduled_event && payload.scheduled_event.start_time) || new Date().toISOString();\nconst ticketId = `TKT-${String(payload.uri || Date.now()).slice(-6).toUpperCase()}`;\nreturn {\n  json: {\n    email,\n    name,\n    event_name: eventName,\n    file_name: `${ticketId}.pdf`,\n    ticket: {\n      event_name: eventName,\n      attendee_name: name,\n      attendee_email: email,\n      event_date: startTime.slice(0, 10),\n      event_time: startTime.slice(11, 16) + ' UTC',\n      ticket_id: ticketId,\n      venue: 'Online / Confirmed Link'\n    }\n  }\n};\n"
+      },
+      "id": "1a080001-0000-4000-8000-000000000003",
+      "name": "Map booking",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 120]
+    },
+    {
+      "parameters": {
+        "resource": "render",
+        "operation": "template",
+        "templateId": "ticket-event",
+        "dataMode": "json",
+        "dataJson": "={{ JSON.stringify($json.ticket) }}",
+        "format": "pdf",
+        "output": "binary",
+        "binaryPropertyName": "ticket",
+        "options": {
+          "fileName": "={{ $json.file_name }}"
+        }
+      },
+      "id": "1a080001-0000-4000-8000-000000000004",
+      "name": "Render ticket PDF",
+      "type": "n8n-nodes-renderstamp.renderStamp",
+      "typeVersion": 1,
+      "position": [480, 120]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Map booking').item.json.email }}",
+        "subject": "=Your pass for {{ $('Map booking').item.json.event_name }}",
+        "emailType": "html",
+        "message": "=<p>Hi {{ $('Map booking').item.json.name }},</p><p>Your booking for <strong>{{ $('Map booking').item.json.event_name }}</strong> is confirmed. Your PDF pass is attached.</p>",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [{ "property": "ticket" }]
+          }
+        }
+      },
+      "id": "1a080001-0000-4000-8000-000000000005",
+      "name": "Email ticket",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [720, 120]
+    }
+  ],
+  "connections": {
+    "Calendly Trigger": { "main": [[{ "node": "Map booking", "type": "main", "index": 0 }]] },
+    "Map booking": { "main": [[{ "node": "Render ticket PDF", "type": "main", "index": 0 }]] },
+    "Render ticket PDF": { "main": [[{ "node": "Email ticket", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": { "executionOrder": "v1", "saveManualExecutions": true, "callerPolicy": "workflowsFromSameOwner" },
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}

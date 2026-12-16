@@ -1,0 +1,88 @@
+{
+  "name": "RenderStamp - Typeform submission to branded receipt PDF",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Typeform -> branded receipt PDF -> Gmail\n\n1. **Typeform Trigger**: select your Typeform credential and form.\n2. **Map submission**: adjust field keys to match your form questions (`name`, `email`, `item`, `amount`).\n3. **RenderStamp**: renders `invoice-modern` as a PDF.\n4. **Gmail**: emails the PDF receipt to the submitter.",
+        "height": 300,
+        "width": 460,
+        "color": 5
+      },
+      "id": "1a030001-0000-4000-8000-000000000001",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-120, -260]
+    },
+    {
+      "parameters": {
+        "formId": ""
+      },
+      "id": "1a030001-0000-4000-8000-000000000002",
+      "name": "Typeform Trigger",
+      "type": "n8n-nodes-base.typeformTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 120],
+      "webhookId": "2b030001-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const form = $json;\nconst email = form.email || form.Email || '';\nconst name = form.name || form.Name || email || 'Customer';\nconst amount = Number(form.amount || form.Amount || 99);\nconst receiptNo = `RCPT-${String(form.token || Date.now()).slice(0, 8).toUpperCase()}`;\nreturn {\n  json: {\n    email,\n    name,\n    receipt_number: receiptNo,\n    file_name: `${receiptNo}.pdf`,\n    invoice: {\n      invoice_number: receiptNo,\n      issue_date: new Date().toISOString().slice(0, 10),\n      due_date: new Date().toISOString().slice(0, 10),\n      currency_code: 'USD',\n      client: { name, email },\n      items: [{ description: form.item || 'Order Payment', quantity: 1, unit_price: amount, amount }],\n      subtotal: amount,\n      total: amount,\n      payment_notes: 'Paid via Typeform submission. Thank you!'\n    }\n  }\n};\n"
+      },
+      "id": "1a030001-0000-4000-8000-000000000003",
+      "name": "Map submission",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 120]
+    },
+    {
+      "parameters": {
+        "resource": "render",
+        "operation": "template",
+        "templateId": "invoice-modern",
+        "dataMode": "json",
+        "dataJson": "={{ JSON.stringify($json.invoice) }}",
+        "format": "pdf",
+        "output": "binary",
+        "binaryPropertyName": "receipt",
+        "options": {
+          "fileName": "={{ $json.file_name }}"
+        }
+      },
+      "id": "1a030001-0000-4000-8000-000000000004",
+      "name": "Render receipt PDF",
+      "type": "n8n-nodes-renderstamp.renderStamp",
+      "typeVersion": 1,
+      "position": [480, 120]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Map submission').item.json.email }}",
+        "subject": "=Your receipt {{ $('Map submission').item.json.receipt_number }}",
+        "emailType": "html",
+        "message": "=<p>Hi {{ $('Map submission').item.json.name }},</p><p>Attached is your PDF receipt <strong>{{ $('Map submission').item.json.receipt_number }}</strong>.</p>",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [{ "property": "receipt" }]
+          }
+        }
+      },
+      "id": "1a030001-0000-4000-8000-000000000005",
+      "name": "Email receipt",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [720, 120]
+    }
+  ],
+  "connections": {
+    "Typeform Trigger": { "main": [[{ "node": "Map submission", "type": "main", "index": 0 }]] },
+    "Map submission": { "main": [[{ "node": "Render receipt PDF", "type": "main", "index": 0 }]] },
+    "Render receipt PDF": { "main": [[{ "node": "Email receipt", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": { "executionOrder": "v1", "saveManualExecutions": true, "callerPolicy": "workflowsFromSameOwner" },
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}
