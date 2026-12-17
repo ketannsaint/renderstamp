@@ -1,0 +1,139 @@
+name: Publish Packages
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Package group to publish"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - npm-sdk
+          - npm-cli
+          - npm-n8n
+          - npm-embed
+          - pypi
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  verify:
+    name: Build & Verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13.0"
+          cache: "pnpm"
+          registry-url: "https://registry.npmjs.org"
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:shared
+      - run: pnpm --filter renderstamp build
+      - run: pnpm --filter renderstamp test
+      - run: pnpm --filter renderstamp-cli build
+      - run: pnpm --filter n8n-nodes-renderstamp build
+      - run: pnpm --filter n8n-nodes-renderstamp typecheck
+      - run: pnpm --filter @rendercraft/embed build
+
+  publish-npm:
+    name: Publish npm Packages (OIDC Provenance)
+    needs: verify
+    if: ${{ github.event_name == 'push' || inputs.target == 'all' || startsWith(inputs.target, 'npm-') }}
+    runs-on: ubuntu-latest
+    environment: npm-release
+    env:
+      NPM_CONFIG_PROVENANCE: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13.0"
+          cache: "pnpm"
+          registry-url: "https://registry.npmjs.org"
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:shared
+
+      - name: Publish renderstamp SDK
+        if: ${{ github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'npm-sdk' }}
+        working-directory: packages/sdk
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          pnpm build
+          npm publish --provenance --access public
+
+      - name: Publish renderstamp-cli
+        if: ${{ github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'npm-cli' }}
+        working-directory: packages/cli
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          pnpm build
+          npm publish --provenance --access public
+
+      - name: Publish n8n-nodes-renderstamp (n8n Creator Portal compliant)
+        if: ${{ github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'npm-n8n' }}
+        working-directory: packages/n8n-nodes-renderstamp
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          pnpm build
+          npm publish --provenance --access public
+
+      - name: Publish @rendercraft/embed
+        if: ${{ github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'npm-embed' }}
+        working-directory: packages/embed
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          pnpm build
+          npm publish --provenance --access public
+
+  publish-pypi:
+    name: Publish Python SDK to PyPI (OIDC)
+    needs: verify
+    if: ${{ github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'pypi' }}
+    runs-on: ubuntu-latest
+    environment: pypi-release
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build & test dependencies
+        run: python -m pip install --upgrade pip build pytest
+
+      - name: Run Python tests
+        working-directory: packages/python
+        run: pytest
+
+      - name: Build sdist & wheel
+        working-directory: packages/python
+        run: python -m build
+
+      - name: Publish to PyPI via Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: packages/python/dist/

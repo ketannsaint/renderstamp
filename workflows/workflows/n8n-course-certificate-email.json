@@ -1,0 +1,147 @@
+{
+  "name": "RenderStamp - Course completion certificate by email",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Course completed -> certificate PDF -> email\n\n1. **Course completed** webhook: select a *Header Auth* credential (for example header `X-Webhook-Secret`) and configure your LMS to POST to the production URL with that header.\n2. Body: `{ \"name\": \"Priya Raman\", \"email\": \"priya@example.com\", \"course\": \"Advanced TypeScript\", \"hours\": 24 }` (optional: `completed_at`, `grade`, `instructor`, `verify_base_url`).\n3. **RenderStamp** and **Gmail**: select your credentials.\n\nRetries of the same completion re-use the cached PDF (0 credits).",
+        "height": 340,
+        "width": 480,
+        "color": 5
+      },
+      "id": "c9334ff5-5028-5840-8fbc-c2c2f390ee33",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -140,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "renderstamp-course-completed",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "c9284592-0892-5321-9c1c-e2dce5cbcbf7",
+      "name": "Course completed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        120
+      ],
+      "webhookId": "2febf601-89b2-54b5-9bf6-43eaa0b03f49"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Validates the course-completion payload and maps it to certificate-course.\n// Expected JSON body: { \"name\", \"email\", \"course\", \"completed_at\"?, \"hours\"?, \"grade\"?, \"instructor\"?, \"student_id\"? }\nconst body = $json.body && typeof $json.body === 'object' ? $json.body : $json;\nconst text = (value, max) => String(value === undefined || value === null ? '' : value).trim().slice(0, max);\n\nconst name = text(body.name, 120);\nconst email = text(body.email, 254).toLowerCase();\nconst course = text(body.course, 200);\nif (!name || !course) {\n  throw new Error('The webhook body needs \"name\" and \"course\".');\n}\nif (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {\n  throw new Error('The webhook body needs a valid \"email\".');\n}\n\nconst completed = text(body.completed_at, 40);\nconst completionDate = /^\\d{4}-\\d{2}-\\d{2}/.test(completed) ? completed.slice(0, 10) : $now.toFormat('yyyy-MM-dd');\n\n// Deterministic credential ID: the same learner + course + date always gets the same ID,\n// so a retried webhook re-uses the cached render (0 credits) instead of minting a new certificate.\nconst seed = `${email}|${course.toLowerCase()}|${completionDate}`;\nlet hash = 2166136261;\nfor (let index = 0; index < seed.length; index++) {\n  hash ^= seed.charCodeAt(index);\n  hash = Math.imul(hash, 16777619) >>> 0;\n}\nconst credentialId = `CERT-${completionDate.slice(0, 4)}-${hash.toString(36).toUpperCase().padStart(7, '0')}`;\n\nconst certificate = {\n  recipient_name: name,\n  course_title: course,\n  completion_date: completionDate,\n  credential_id: credentialId,\n};\nconst hours = Number(body.hours);\nif (Number.isFinite(hours) && hours > 0) certificate.hours = hours;\nif (text(body.grade, 80)) certificate.grade = text(body.grade, 80);\nif (text(body.instructor, 120)) certificate.instructor_name = text(body.instructor, 120);\nif (text(body.verify_base_url, 300).startsWith('https://')) {\n  certificate.verify_url = `${text(body.verify_base_url, 300).replace(/\\/+$/, '')}/${credentialId}`;\n}\n\nreturn {\n  json: {\n    certificate,\n    email,\n    name,\n    course,\n    credential_id: credentialId,\n    file_name: `certificate-${credentialId}.pdf`,\n  },\n};\n"
+      },
+      "id": "34a8cc87-effa-5e5d-b358-6c6c41956370",
+      "name": "Build certificate data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "render",
+        "operation": "template",
+        "templateId": "certificate-course",
+        "dataMode": "json",
+        "dataJson": "={{ JSON.stringify($json.certificate) }}",
+        "format": "pdf",
+        "output": "binary",
+        "binaryPropertyName": "certificate",
+        "options": {
+          "fileName": "={{ $json.file_name }}"
+        }
+      },
+      "id": "c28ffd76-b23c-5132-b7c3-fd78e9ab239b",
+      "name": "Render certificate",
+      "type": "n8n-nodes-renderstamp.renderStamp",
+      "typeVersion": 1,
+      "position": [
+        480,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Build certificate data').item.json.email }}",
+        "subject": "=Your certificate for {{ $('Build certificate data').item.json.course }}",
+        "emailType": "html",
+        "message": "=<p>Congratulations {{ $('Build certificate data').item.json.name }}!</p><p>You completed <strong>{{ $('Build certificate data').item.json.course }}</strong>. Your certificate is attached.</p><p>Credential ID: {{ $('Build certificate data').item.json.credential_id }}</p>",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "certificate"
+              }
+            ]
+          }
+        }
+      },
+      "id": "4d8a317a-cbdf-55bf-a87f-0c11025e7eb0",
+      "name": "Email certificate",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        720,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Course completed": {
+      "main": [
+        [
+          {
+            "node": "Build certificate data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build certificate data": {
+      "main": [
+        [
+          {
+            "node": "Render certificate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render certificate": {
+      "main": [
+        [
+          {
+            "node": "Email certificate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
