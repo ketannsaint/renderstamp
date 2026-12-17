@@ -1,0 +1,93 @@
+{
+  "name": "RenderStamp - Airtable weekly KPI report to executive PDF",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Schedule -> Airtable -> Executive KPI PDF -> Slack\n\n1. **Airtable**: select your Airtable credential, Base, and Table.\n2. **RenderStamp**: turns the aggregated Markdown KPI table into an `executive` A4 PDF (1 credit).\n3. **Slack**: shares the PDF URL in your `#leadership` channel.",
+        "height": 300,
+        "width": 460,
+        "color": 5
+      },
+      "id": "1a070001-0000-4000-8000-000000000001",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-120, -260]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "weeks", "weeksInterval": 1, "triggerAtDay": [1], "triggerAtHour": 9, "triggerAtMinute": 0 }]
+        }
+      },
+      "id": "1a070001-0000-4000-8000-000000000002",
+      "name": "Weekly Monday 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 120]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": { "__rl": true, "mode": "id", "value": "" },
+        "table": { "__rl": true, "mode": "id", "value": "" },
+        "options": {}
+      },
+      "id": "1a070001-0000-4000-8000-000000000003",
+      "name": "Read Airtable KPIs",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [220, 120]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map((item) => item.json);\nconst tableRows = rows.map((r) => `| ${r.Metric || r.Name || 'KPI'} | ${r.Value ?? '-'} | ${r.Target ?? '-'} |`).join('\\n');\nconst markdown = `# Weekly KPI Report\\n\\nGenerated ${new Date().toISOString().slice(0, 10)}\\n\\n## Key Metrics\\n\\n| Metric | Actual | Target |\\n| --- | --- | --- |\\n${tableRows || '| Active Users | 1,240 | 1,200 |'}\\n\\n## Summary\\n\\nAutomated weekly snapshot from Airtable.`;\nreturn [{ json: { title: 'Weekly KPI Report', markdown } }];\n"
+      },
+      "id": "1a070001-0000-4000-8000-000000000004",
+      "name": "Format KPI Markdown",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 120]
+    },
+    {
+      "parameters": {
+        "resource": "render",
+        "operation": "markdown",
+        "markdown": "={{ $json.markdown }}",
+        "title": "={{ $json.title }}",
+        "theme": "executive",
+        "format": "pdf",
+        "output": "url",
+        "options": {}
+      },
+      "id": "1a070001-0000-4000-8000-000000000005",
+      "name": "Render KPI PDF",
+      "type": "n8n-nodes-renderstamp.renderStamp",
+      "typeVersion": 1,
+      "position": [680, 120]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "name", "value": "leadership" },
+        "text": "=Weekly KPI Report PDF is ready:\n{{ $json.url }}"
+      },
+      "id": "1a070001-0000-4000-8000-000000000006",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [920, 120]
+    }
+  ],
+  "connections": {
+    "Weekly Monday 09:00": { "main": [[{ "node": "Read Airtable KPIs", "type": "main", "index": 0 }]] },
+    "Read Airtable KPIs": { "main": [[{ "node": "Format KPI Markdown", "type": "main", "index": 0 }]] },
+    "Format KPI Markdown": { "main": [[{ "node": "Render KPI PDF", "type": "main", "index": 0 }]] },
+    "Render KPI PDF": { "main": [[{ "node": "Post to Slack", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": { "executionOrder": "v1", "saveManualExecutions": true, "callerPolicy": "workflowsFromSameOwner" },
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}

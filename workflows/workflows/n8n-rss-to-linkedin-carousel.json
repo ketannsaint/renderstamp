@@ -1,0 +1,79 @@
+{
+  "name": "RenderStamp - RSS blog feed to LinkedIn carousel PDF",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## RSS feed -> LinkedIn carousel PDF -> Slack\n\n1. **RSS Feed Trigger**: enter your blog or changelog RSS URL.\n2. **RenderStamp** turns the post into a 4-slide LinkedIn PDF carousel for **1 credit total** (Brand Kit colors and fonts applied automatically).\n3. **Slack** posts the ready-to-upload PDF link to your content channel.",
+        "height": 300,
+        "width": 460,
+        "color": 5
+      },
+      "id": "1a050001-0000-4000-8000-000000000001",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-120, -260]
+    },
+    {
+      "parameters": {
+        "feedUrl": "https://renderstamp.com/blog/rss.xml",
+        "pollTimes": {
+          "item": [{ "mode": "everyHour" }]
+        }
+      },
+      "id": "1a050001-0000-4000-8000-000000000002",
+      "name": "RSS Feed Trigger",
+      "type": "n8n-nodes-base.rssFeedReadTrigger",
+      "typeVersion": 1,
+      "position": [0, 120]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const post = $json;\nconst title = String(post.title || 'Engineering Update').slice(0, 80);\nconst snippet = String(post.contentSnippet || post.summary || '').replace(/\\s+/g, ' ').trim().slice(0, 180);\nreturn {\n  json: {\n    title,\n    link: post.link || '',\n    slides: [\n      { badge: '01 / NEW POST', headline: title, body: snippet || 'Read the key takeaways in this carousel.' },\n      { badge: '02 / PROBLEM', headline: 'Why this matters for production teams', points: ['Eliminates manual formatting', 'Consistent Brand Kit typography', 'Predictable latency'] },\n      { badge: '03 / TAKEAWAY', headline: 'Ship faster with automated workflows', body: 'Connect your data source once and generate PDFs or images on autopilot.' },\n      { badge: '04 / READ MORE', headline: 'Read the full breakdown', body: post.link || 'Visit our blog for benchmarks and code.' }\n    ]\n  }\n};\n"
+      },
+      "id": "1a050001-0000-4000-8000-000000000003",
+      "name": "Build carousel slides",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 120]
+    },
+    {
+      "parameters": {
+        "resource": "render",
+        "operation": "carousel",
+        "slides": "={{ JSON.stringify($json.slides) }}",
+        "format": "pdf",
+        "output": "url",
+        "options": {}
+      },
+      "id": "1a050001-0000-4000-8000-000000000004",
+      "name": "Render carousel PDF",
+      "type": "n8n-nodes-renderstamp.renderStamp",
+      "typeVersion": 1,
+      "position": [480, 120]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "name", "value": "social" },
+        "text": "=LinkedIn carousel PDF ready for *{{ $('Build carousel slides').item.json.title }}*:\n{{ $json.url }}"
+      },
+      "id": "1a050001-0000-4000-8000-000000000005",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [720, 120]
+    }
+  ],
+  "connections": {
+    "RSS Feed Trigger": { "main": [[{ "node": "Build carousel slides", "type": "main", "index": 0 }]] },
+    "Build carousel slides": { "main": [[{ "node": "Render carousel PDF", "type": "main", "index": 0 }]] },
+    "Render carousel PDF": { "main": [[{ "node": "Post to Slack", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": { "executionOrder": "v1", "saveManualExecutions": true, "callerPolicy": "workflowsFromSameOwner" },
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}

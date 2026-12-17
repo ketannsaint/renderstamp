@@ -1,0 +1,90 @@
+{
+  "name": "RenderStamp - Tally intake form to branded proposal PDF",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Tally form -> executive proposal PDF -> Gmail\n\n1. Copy the **Webhook** URL into Tally under **Integrations > Webhooks**.\n2. **RenderStamp** converts the generated Markdown proposal into a styled A4 PDF using the `executive` theme (1 credit).\n3. **Gmail** sends the PDF proposal directly to the prospect.",
+        "height": 300,
+        "width": 460,
+        "color": 5
+      },
+      "id": "1a040001-0000-4000-8000-000000000001",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-120, -260]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "tally-proposal",
+        "options": {}
+      },
+      "id": "1a040001-0000-4000-8000-000000000002",
+      "name": "Tally Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 120],
+      "webhookId": "2b040001-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const body = $json.body || $json;\nconst fields = (body.data && Array.isArray(body.data.fields)) ? body.data.fields : [];\nconst findVal = (label) => {\n  const hit = fields.find((f) => String(f.label || '').toLowerCase().includes(label));\n  return hit ? hit.value : '';\n};\nconst company = findVal('company') || 'Client';\nconst email = findVal('email') || '';\nconst scope = findVal('scope') || 'Custom automation & integration build';\nconst budget = findVal('budget') || '$5,000';\nconst markdown = `# Project Proposal: ${company}\\n\\nPrepared on ${new Date().toISOString().slice(0, 10)}\\n\\n## Scope of Work\\n\\n${scope}\\n\\n## Investment & Timeline\\n\\n| Deliverable | Estimated Timeline | Investment |\\n| --- | --- | --- |\\n| Discovery & Architecture | Week 1 | Included |\\n| Implementation & QA | Weeks 2-3 | ${budget} |\\n\\n## Next Steps\\n\\nReply to this email to confirm kickoff.`;\nreturn {\n  json: {\n    email,\n    company,\n    title: `Proposal for ${company}`,\n    file_name: `proposal-${String(company).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.pdf`,\n    markdown\n  }\n};\n"
+      },
+      "id": "1a040001-0000-4000-8000-000000000003",
+      "name": "Build proposal Markdown",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 120]
+    },
+    {
+      "parameters": {
+        "resource": "render",
+        "operation": "markdown",
+        "markdown": "={{ $json.markdown }}",
+        "title": "={{ $json.title }}",
+        "theme": "executive",
+        "format": "pdf",
+        "output": "binary",
+        "binaryPropertyName": "proposal",
+        "options": {
+          "fileName": "={{ $json.file_name }}"
+        }
+      },
+      "id": "1a040001-0000-4000-8000-000000000004",
+      "name": "Render proposal PDF",
+      "type": "n8n-nodes-renderstamp.renderStamp",
+      "typeVersion": 1,
+      "position": [480, 120]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Build proposal Markdown').item.json.email }}",
+        "subject": "=Project proposal for {{ $('Build proposal Markdown').item.json.company }}",
+        "emailType": "html",
+        "message": "=<p>Hi team at {{ $('Build proposal Markdown').item.json.company }},</p><p>Thanks for submitting your project details. Your tailored proposal PDF is attached.</p>",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [{ "property": "proposal" }]
+          }
+        }
+      },
+      "id": "1a040001-0000-4000-8000-000000000005",
+      "name": "Email proposal",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [720, 120]
+    }
+  ],
+  "connections": {
+    "Tally Webhook": { "main": [[{ "node": "Build proposal Markdown", "type": "main", "index": 0 }]] },
+    "Build proposal Markdown": { "main": [[{ "node": "Render proposal PDF", "type": "main", "index": 0 }]] },
+    "Render proposal PDF": { "main": [[{ "node": "Email proposal", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": { "executionOrder": "v1", "saveManualExecutions": true, "callerPolicy": "workflowsFromSameOwner" },
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}
