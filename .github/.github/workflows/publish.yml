@@ -47,7 +47,7 @@ jobs:
       - run: pnpm --filter renderstamp-cli build
       - run: pnpm --filter n8n-nodes-renderstamp build
       - run: pnpm --filter n8n-nodes-renderstamp typecheck
-      - run: pnpm --filter @rendercraft/embed build
+      - run: pnpm --filter renderstamp-embed build
 
   publish-npm:
     name: Publish npm Packages (OIDC Provenance)
@@ -80,7 +80,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pnpm build
-          npm publish --provenance --access public
+          pnpm publish --provenance --access public --no-git-checks
 
       - name: Publish renderstamp-cli
         if: ${{ github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'npm-cli' }}
@@ -89,7 +89,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pnpm build
-          npm publish --provenance --access public
+          pnpm publish --provenance --access public --no-git-checks
 
       - name: Publish n8n-nodes-renderstamp (n8n Creator Portal compliant)
         if: ${{ github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'npm-n8n' }}
@@ -98,16 +98,16 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pnpm build
-          npm publish --provenance --access public
+          pnpm publish --provenance --access public --no-git-checks
 
-      - name: Publish @rendercraft/embed
+      - name: Publish renderstamp-embed
         if: ${{ github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'npm-embed' }}
         working-directory: packages/embed
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pnpm build
-          npm publish --provenance --access public
+          pnpm publish --provenance --access public --no-git-checks
 
   publish-pypi:
     name: Publish Python SDK to PyPI (OIDC)
@@ -127,7 +127,7 @@ jobs:
 
       - name: Run Python tests
         working-directory: packages/python
-        run: pytest
+        run: python -m pytest
 
       - name: Build sdist & wheel
         working-directory: packages/python

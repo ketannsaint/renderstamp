@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "description": "Official CLI for RenderStamp: authenticate, list templates, and render PDFs, images, Markdown, and LinkedIn carousels from your terminal or coding agent.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ketannsaint/renderstamp.git",
+    "directory": "packages/cli"
+  },
   "type": "module",
   "bin": {
     "renderstamp": "./dist/index.js",
