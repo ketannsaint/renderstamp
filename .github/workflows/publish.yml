@@ -80,7 +80,9 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pnpm build
-          pnpm publish --provenance --access public --no-git-checks
+          if ! npm view renderstamp@1.0.0 version >/dev/null 2>&1; then
+            pnpm publish --provenance --access public --no-git-checks
+          fi
 
       - name: Publish renderstamp-cli
         if: ${{ github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'npm-cli' }}
@@ -89,16 +91,20 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pnpm build
-          pnpm publish --provenance --access public --no-git-checks
+          if ! npm view renderstamp-cli@1.0.0 version >/dev/null 2>&1; then
+            pnpm publish --provenance --access public --no-git-checks
+          fi
 
       - name: Publish n8n-nodes-renderstamp (n8n Creator Portal compliant)
         if: ${{ github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'npm-n8n' }}
-        working-directory: packages/n8n-nodes-renderstamp
+        working-directory: packages/n8n-nodes-rendercraft
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pnpm build
-          pnpm publish --provenance --access public --no-git-checks
+          if ! npm view n8n-nodes-renderstamp@1.0.0 version >/dev/null 2>&1; then
+            pnpm publish --provenance --access public --no-git-checks
+          fi
 
       - name: Publish renderstamp-embed
         if: ${{ github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'npm-embed' }}
@@ -107,7 +113,9 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pnpm build
-          pnpm publish --provenance --access public --no-git-checks
+          if ! npm view renderstamp-embed@1.0.0 version >/dev/null 2>&1; then
+            pnpm publish --provenance --access public --no-git-checks
+          fi
 
   publish-pypi:
     name: Publish Python SDK to PyPI (OIDC)
@@ -137,3 +145,4 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: packages/python/dist/
+          skip-existing: true
