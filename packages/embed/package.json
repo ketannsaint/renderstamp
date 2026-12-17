@@ -1,7 +1,12 @@
 {
-  "name": "@rendercraft/embed",
+  "name": "renderstamp-embed",
   "version": "1.0.0",
   "description": "Zero-dependency embed SDK for embedding RenderStamp Studio & Template Editor in any web app.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ketannsaint/renderstamp.git",
+    "directory": "packages/embed"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

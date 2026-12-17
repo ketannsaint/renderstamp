@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "description": "Official zero-dependency TypeScript/JavaScript SDK for RenderStamp (PDF, PNG, JPEG, WebP, Markdown, Carousels, Instant URLs, and Webhooks).",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ketannsaint/renderstamp.git",
+    "directory": "packages/sdk"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
