@@ -15,6 +15,11 @@
   ],
   "license": "MIT",
   "homepage": "https://renderstamp.com/integrations/n8n",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ketannsaint/renderstamp.git",
+    "directory": "packages/n8n-nodes-rendercraft"
+  },
   "author": {
     "name": "RenderStamp",
     "url": "https://renderstamp.com"
