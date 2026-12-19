@@ -1,0 +1,35 @@
+name: "RenderStamp Template CI"
+description: "Run RenderStamp golden-data regression & compliance CI checks on templates before promoting to production."
+inputs:
+  api_key:
+    description: "RenderStamp API key (rc_live_...)"
+    required: true
+  template_id:
+    description: "Template ID to test"
+    required: true
+  base_url:
+    description: "RenderStamp API base URL"
+    required: false
+    default: "https://renderstamp.com"
+runs:
+  using: "composite"
+  steps:
+    - name: Run template regression tests
+      shell: bash
+      env:
+        RS_API_KEY: ${{ inputs.api_key }}
+        RS_TEMPLATE_ID: ${{ inputs.template_id }}
+        RS_BASE_URL: ${{ inputs.base_url }}
+      run: |
+        RESP=$(curl -sS -w "\n%{http_code}" -X POST "${RS_BASE_URL}/v1/templates/${RS_TEMPLATE_ID}/test" \
+          -H "Authorization: Bearer ${RS_API_KEY}" \
+          -H "Content-Type: application/json")
+        CODE=$(echo "$RESP" | tail -n1)
+        BODY=$(echo "$RESP" | sed '$d')
+        echo "$BODY"
+        if [ "$CODE" -ne 200 ]; then exit 1; fi
+        STATUS=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.status);" "$BODY")
+        if [ "$STATUS" != "passed" ]; then
+          echo "::error::RenderStamp template regression CI failed."
+          exit 1
+        fi

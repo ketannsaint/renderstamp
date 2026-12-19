@@ -80,7 +80,8 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pnpm build
-          if ! npm view renderstamp@1.0.0 version >/dev/null 2>&1; then
+          VER=$(node -p "require('./package.json').version")
+          if ! npm view "renderstamp@$VER" version >/dev/null 2>&1; then
             pnpm publish --provenance --access public --no-git-checks
           fi
 
@@ -91,7 +92,8 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pnpm build
-          if ! npm view renderstamp-cli@1.0.0 version >/dev/null 2>&1; then
+          VER=$(node -p "require('./package.json').version")
+          if ! npm view "renderstamp-cli@$VER" version >/dev/null 2>&1; then
             pnpm publish --provenance --access public --no-git-checks
           fi
 
@@ -102,7 +104,8 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pnpm build
-          if ! npm view n8n-nodes-renderstamp@1.0.0 version >/dev/null 2>&1; then
+          VER=$(node -p "require('./package.json').version")
+          if ! npm view "n8n-nodes-renderstamp@$VER" version >/dev/null 2>&1; then
             pnpm publish --provenance --access public --no-git-checks
           fi
 
@@ -113,7 +116,8 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pnpm build
-          if ! npm view renderstamp-embed@1.0.0 version >/dev/null 2>&1; then
+          VER=$(node -p "require('./package.json').version")
+          if ! npm view "renderstamp-embed@$VER" version >/dev/null 2>&1; then
             pnpm publish --provenance --access public --no-git-checks
           fi
 

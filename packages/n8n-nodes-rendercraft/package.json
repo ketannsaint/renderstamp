@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-renderstamp",
-  "version": "1.0.0",
+  "version": "1.1.2",
   "description": "n8n community node for RenderStamp: render branded PDFs and images from templates, HTML, Markdown and LinkedIn carousels",
   "keywords": [
     "n8n-community-node-package",
