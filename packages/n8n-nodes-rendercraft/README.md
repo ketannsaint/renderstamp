@@ -22,7 +22,7 @@ Restart your n8n instance after installing.
 
 ## Credentials
 
-1. Create a free API key at <https://renderstamp.com/app/api-keys> (100 renders/month, no credit card).
+1. Create a free API key at <https://renderstamp.com/app/api-keys> (50 renders/month, no credit card).
 2. In n8n, add a **RenderStamp API** credential: paste your `rc_live_...` key and keep the base URL `https://renderstamp.com` (or your own deployment).
 3. Click **Test** — calls `GET /v1/usage` and costs **0 credits**.
 

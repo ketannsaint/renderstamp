@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "com.renderstamp/mcp",
+  "name": "io.github.ketannsaint/renderstamp",
   "title": "RenderStamp",
-  "description": "Programmatic PDF, image, Markdown report, and LinkedIn carousel rendering via 22 MCP tools with OAuth 2.1 and Brand Kits.",
-  "version": "2.1.0",
+  "description": "Certified EU e-invoicing, PDF/A-3B, PDF/UA, AcroForm fill, e-signatures & approval gates via 36 MCP tools.",
+  "version": "2.2.0",
   "websiteUrl": "https://renderstamp.com/mcp",
   "repository": {
     "url": "https://github.com/ketannsaint/renderstamp",
