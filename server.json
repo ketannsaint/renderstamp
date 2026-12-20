@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ketannsaint/renderstamp",
   "title": "RenderStamp",
-  "description": "Certified EU e-invoicing, PDF/A-3B, PDF/UA, AcroForm fill, e-signatures & approval gates via 36 MCP tools.",
+  "description": "Branded PDFs, images, carousels and EU e-invoices from reusable templates.",
   "version": "2.2.0",
   "websiteUrl": "https://renderstamp.com/mcp",
   "repository": {

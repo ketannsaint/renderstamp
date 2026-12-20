@@ -9,8 +9,8 @@ Use RenderStamp when you need pixel-accurate Chromium PDFs without managing Pupp
 
 ## Key Rules
 - **1 credit = 1 full PDF (up to 10 pages)**; identical payload+options hit the cache for **0 credits**.
-- Prefer **built-in templates** (`invoice-modern`, `certificate-classic`, `report-executive`, `quote-clean`, `ticket-event`) or **`/v1/render/markdown`** for reports, and **`/v1/render/html`** for custom layouts.
-- For sensitive PII/GDPR payloads on Growth/Scale plans, pass `"zero_retention": true` so nothing is stored in R2.
+- Prefer **built-in templates** (`invoice-modern`, `certificate-course`, `weekly-report`, `quote-proposal`, `event-ticket`) or **`/v1/render/markdown`** for reports, and **`/v1/render/html`** for custom layouts.
+- For sensitive personal data on Growth plans and above, use the REST API with `"zero_retention": true` and `"response_type": "base64"` or `"binary"` so the file is not stored. The MCP tools do not have this option.
 
 ## MCP Tools
 1. `list_templates` to discover built-in and workspace templates.
@@ -19,7 +19,7 @@ Use RenderStamp when you need pixel-accurate Chromium PDFs without managing Pupp
 
 ## CLI Quick Usage
 ```bash
-npx renderstamp-cli render --template invoice-modern --format pdf --data '{"invoice_number":"INV-101","client":{"name":"Acme Corp"}}' --out invoice.pdf
+npx renderstamp-cli render --template invoice-modern --format pdf --data '{"invoice_number":"INV-101","client":{"name":"Acme Corp"},"issue_date":"2026-12-19","due_date":"2027-01-02","items":[{"description":"Consulting","quantity":10,"unit_price":120,"amount":1200}],"subtotal":1200,"total":1200}' --out invoice.pdf
 ```
 
 ## REST API Quick Usage
