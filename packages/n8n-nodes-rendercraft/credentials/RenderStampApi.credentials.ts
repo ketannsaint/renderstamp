@@ -25,8 +25,8 @@ export class RenderStampApi implements ICredentialType {
 			typeOptions: { password: true },
 			required: true,
 			default: '',
-			placeholder: 'rc_live_...',
-			description: 'Create a key in the RenderStamp Studio under API Keys. The free plan includes 100 renders per month.',
+			placeholder: 'e.g. rc_live_...',
+			description: 'Create a key in the RenderStamp Studio under API Keys. The free plan includes 50 credits per month.',
 		},
 		{
 			displayName: 'Base URL',
@@ -34,7 +34,7 @@ export class RenderStampApi implements ICredentialType {
 			type: 'string',
 			required: true,
 			default: 'https://renderstamp.com',
-			placeholder: 'https://renderstamp.com',
+			placeholder: 'e.g. https://renderstamp.com',
 			description: 'Root URL of the RenderStamp deployment, without a trailing slash or /v1',
 		},
 	];

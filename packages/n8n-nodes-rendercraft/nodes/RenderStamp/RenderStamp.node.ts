@@ -54,6 +54,8 @@ const MAX_CAROUSEL_POINTS = 6;
 const TEMPLATE_PAGE_SIZE = 100;
 const MAX_TEMPLATE_PAGES = 50;
 const BLOCKED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+/** What 'Simplify' keeps of a template: n8n asks for at most ten fields. */
+const SIMPLE_TEMPLATE_FIELDS = ['id', 'name', 'slug', 'description', 'kind', 'category', 'default_format', 'version', 'variables_schema', 'sample_data'];
 
 const FORMAT_EXTENSIONS: Readonly<Record<string, string>> = {
 	pdf: 'pdf',
@@ -160,7 +162,7 @@ function retryAfterSeconds(headers: Record<string, string>, details: unknown): n
 function setPath(target: IDataObject, path: string, value: unknown): void {
 	const parts = path.split('.').map((part) => part.trim());
 	if (parts.some((part) => part.length === 0 || BLOCKED_KEYS.has(part))) {
-		throw new Error(`"${path}" is not a valid field name.`);
+		throw new Error(`'${path}' is not a valid field name. Use letters, numbers and dots, such as client.name.`);
 	}
 	let cursor: IDataObject = target;
 	for (let index = 0; index < parts.length - 1; index++) {
@@ -294,11 +296,11 @@ function readJsonObject(context: IExecuteFunctions, name: string, itemIndex: num
 		try {
 			parsed = jsonParse(value);
 		} catch {
-			throw new NodeOperationError(context.getNode(), `"${name}" is not valid JSON.`, { itemIndex });
+			throw new NodeOperationError(context.getNode(), `'${name}' is not valid JSON. Check for missing quotes or commas.`, { itemIndex });
 		}
 	}
 	if (!isPlainObject(parsed)) {
-		throw new NodeOperationError(context.getNode(), `"${name}" must be a JSON object, for example {"title": "Hello"}.`, {
+		throw new NodeOperationError(context.getNode(), `'${name}' must be a JSON object, for example {"title": "Hello"}.`, {
 			itemIndex,
 		});
 	}
@@ -332,7 +334,7 @@ function readIntegerOption(raw: IDataObject, name: string, minimum: number, maxi
 	const value = raw[name];
 	if (typeof value !== 'number' || value === 0) return undefined;
 	if (!Number.isInteger(value) || value < minimum || value > maximum) {
-		throw new Error(`Option "${name}" must be an integer from ${minimum} to ${maximum}, or 0 to use the default.`);
+		throw new Error(`Option '${name}' must be an integer from ${minimum} to ${maximum}, or 0 to use the default.`);
 	}
 	return value;
 }
@@ -370,7 +372,7 @@ function applyCommonOptions(body: IDataObject, raw: IDataObject, output: OutputM
 	if (typeof raw.cache === 'boolean') body.cache = raw.cache;
 	if (raw.zeroRetention === true) {
 		if (output !== 'binary') {
-			throw new Error('Zero Retention needs Output set to "File (Binary Data)", because no CDN URL is stored.');
+			throw new Error("Set 'Output' to 'File (Binary Data)' to use 'Zero Retention', because no CDN URL is stored.");
 		}
 		body.zero_retention = true;
 	}
@@ -455,7 +457,7 @@ async function singleRender(
 async function renderTemplate(context: IExecuteFunctions, itemIndex: number, item: INodeExecutionData): Promise<INodeExecutionData[]> {
 	const templateId = (context.getNodeParameter('templateId', itemIndex) as string).trim();
 	if (templateId.length === 0) {
-		throw new NodeOperationError(context.getNode(), 'Choose a template.', { itemIndex });
+		throw new NodeOperationError(context.getNode(), "Choose a template in 'Template Name or ID'.", { itemIndex });
 	}
 	const format = context.getNodeParameter('format', itemIndex, '') as string;
 	const output = context.getNodeParameter('output', itemIndex, 'url') as OutputMode;
@@ -473,7 +475,7 @@ async function renderTemplate(context: IExecuteFunctions, itemIndex: number, ite
 async function renderHtml(context: IExecuteFunctions, itemIndex: number): Promise<INodeExecutionData[]> {
 	const html = context.getNodeParameter('html', itemIndex) as string;
 	if (html.trim().length === 0) {
-		throw new NodeOperationError(context.getNode(), 'HTML is required.', { itemIndex });
+		throw new NodeOperationError(context.getNode(), "Enter the markup in 'HTML'.", { itemIndex });
 	}
 	const css = context.getNodeParameter('css', itemIndex, '') as string;
 	const format = context.getNodeParameter('htmlFormat', itemIndex, 'pdf') as string;
@@ -486,10 +488,10 @@ async function renderHtml(context: IExecuteFunctions, itemIndex: number): Promis
 		try {
 			data = jsonParse(rawOptions.dataJson);
 		} catch {
-			throw new NodeOperationError(context.getNode(), '"Variables (JSON)" is not valid JSON.', { itemIndex });
+			throw new NodeOperationError(context.getNode(), "'Variables (JSON)' is not valid JSON. Check for missing quotes or commas.", { itemIndex });
 		}
 		if (!isPlainObject(data)) {
-			throw new NodeOperationError(context.getNode(), '"Variables (JSON)" must be a JSON object.', { itemIndex });
+			throw new NodeOperationError(context.getNode(), "'Variables (JSON)' must be a JSON object.", { itemIndex });
 		}
 		body.data = data;
 	}
@@ -499,10 +501,31 @@ async function renderHtml(context: IExecuteFunctions, itemIndex: number): Promis
 	return [await singleRender(context, '/v1/render/html', body, format, output, itemIndex)];
 }
 
+async function renderEInvoice(context: IExecuteFunctions, itemIndex: number): Promise<INodeExecutionData[]> {
+	const standard = context.getNodeParameter('einvoiceStandard', itemIndex, 'factur-x') as string;
+	const rawInvoice = context.getNodeParameter('invoiceJson', itemIndex, '{}') as unknown;
+	const output = context.getNodeParameter('output', itemIndex, 'url') as OutputMode;
+	const zeroRetention = context.getNodeParameter('einvoiceZeroRetention', itemIndex, false) as boolean;
+	let invoice: unknown = rawInvoice;
+	if (typeof rawInvoice === 'string') {
+		try {
+			invoice = jsonParse(rawInvoice);
+		} catch {
+			throw new NodeOperationError(context.getNode(), "'Invoice (JSON)' is not valid JSON. Check for missing quotes or commas.", { itemIndex });
+		}
+	}
+	if (!isPlainObject(invoice)) {
+		throw new NodeOperationError(context.getNode(), "'Invoice (JSON)' must be a JSON object.", { itemIndex });
+	}
+	const body: IDataObject = { invoice, standard };
+	applyCommonOptions(body, { zeroRetention }, output);
+	return [await singleRender(context, '/v1/render/einvoice', body, standard === 'xrechnung_xml' ? 'xml' : 'pdf', output, itemIndex)];
+}
+
 async function renderMarkdown(context: IExecuteFunctions, itemIndex: number): Promise<INodeExecutionData[]> {
 	const markdown = context.getNodeParameter('markdown', itemIndex) as string;
 	if (markdown.trim().length === 0) {
-		throw new NodeOperationError(context.getNode(), 'Markdown is required.', { itemIndex });
+		throw new NodeOperationError(context.getNode(), "Enter the text in 'Markdown'.", { itemIndex });
 	}
 	const title = (context.getNodeParameter('title', itemIndex, '') as string).trim();
 	const theme = context.getNodeParameter('theme', itemIndex, 'clean') as string;
@@ -527,11 +550,11 @@ function readSlides(context: IExecuteFunctions, itemIndex: number): IDataObject[
 			try {
 				parsed = jsonParse(raw);
 			} catch {
-				throw new NodeOperationError(context.getNode(), '"Slides (JSON)" is not valid JSON.', { itemIndex });
+				throw new NodeOperationError(context.getNode(), "'Slides (JSON)' is not valid JSON. Check for missing quotes or commas.", { itemIndex });
 			}
 		}
 		if (!Array.isArray(parsed) || !parsed.every((slide) => isPlainObject(slide))) {
-			throw new NodeOperationError(context.getNode(), '"Slides (JSON)" must be an array of slide objects.', { itemIndex });
+			throw new NodeOperationError(context.getNode(), "'Slides (JSON)' must be an array of slide objects.", { itemIndex });
 		}
 		slides = parsed as IDataObject[];
 	} else {
@@ -636,7 +659,7 @@ async function renderBatch(context: IExecuteFunctions, items: INodeExecutionData
 		const first = indexes[0] as number;
 		const templateId = (context.getNodeParameter('templateId', first) as string).trim();
 		if (templateId.length === 0) {
-			throw new NodeOperationError(context.getNode(), 'Choose a template.', { itemIndex: first });
+			throw new NodeOperationError(context.getNode(), "Choose a template in 'Template Name or ID'.", { itemIndex: first });
 		}
 		const format = context.getNodeParameter('format', first, '') as string;
 		const rawOptions = context.getNodeParameter('options', first, {}) as IDataObject;
@@ -697,7 +720,7 @@ async function renderBatch(context: IExecuteFunctions, items: INodeExecutionData
 		if (failures.length > 0 && !context.continueOnFail()) {
 			throw new NodeOperationError(context.getNode(), `${failures.length} of ${prepared.length} batch items failed.`, {
 				itemIndex: first,
-				description: `${failures.slice(0, 5).join('; ')}. Turn on "Continue On Fail" in the node settings to keep the successful results.`,
+				description: `${failures.slice(0, 5).join('; ')}. Turn on \'Continue On Fail\' in the node settings to keep the successful results.`,
 			});
 		}
 	}
@@ -710,6 +733,12 @@ function batchItemError(result: IDataObject): string {
 	const code = typeof result.error_code === 'string' ? result.error_code : 'RENDER_FAILED';
 	const message = typeof result.error_message === 'string' && result.error_message.length > 0 ? result.error_message : 'Render failed.';
 	return `${code}: ${message}`;
+}
+
+function simplifyTemplate(template: IDataObject): IDataObject {
+	// GET /v1/templates/:id may wrap the template; the list returns it bare.
+	const source = isPlainObject(template.template) ? template.template : template;
+	return Object.fromEntries(SIMPLE_TEMPLATE_FIELDS.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]));
 }
 
 async function listTemplatesOperation(context: IExecuteFunctions, itemIndex: number): Promise<INodeExecutionData[]> {
@@ -738,20 +767,15 @@ async function listTemplatesOperation(context: IExecuteFunctions, itemIndex: num
 		cursor = typeof body.next_cursor === 'string' && body.next_cursor.length > 0 ? body.next_cursor : null;
 		if (cursor === null) break;
 	}
-	return templates.slice(0, Number.isFinite(limit) ? limit : undefined).map((template) => {
-		const json: IDataObject = { ...template };
-		if (simplify) {
-			delete json.html;
-			delete json.css;
-		}
-		return { json, pairedItem: { item: itemIndex } };
-	});
+	return templates
+		.slice(0, Number.isFinite(limit) ? limit : undefined)
+		.map((template) => ({ json: simplify ? simplifyTemplate(template) : template, pairedItem: { item: itemIndex } }));
 }
 
 async function getTemplateOperation(context: IExecuteFunctions, itemIndex: number): Promise<INodeExecutionData[]> {
 	const templateId = (context.getNodeParameter('templateId', itemIndex) as string).trim();
 	if (templateId.length === 0) {
-		throw new NodeOperationError(context.getNode(), 'Choose a template.', { itemIndex });
+		throw new NodeOperationError(context.getNode(), "Choose a template in 'Template Name or ID'.", { itemIndex });
 	}
 	const version = context.getNodeParameter('version', itemIndex, 0) as number;
 	const simplify = context.getNodeParameter('simplify', itemIndex, true) as boolean;
@@ -762,10 +786,7 @@ async function getTemplateOperation(context: IExecuteFunctions, itemIndex: numbe
 		itemIndex,
 	});
 	const result = jsonResult(response, itemIndex);
-	if (simplify) {
-		delete result.json.html;
-		delete result.json.css;
-	}
+	if (simplify) result.json = simplifyTemplate(result.json);
 	return [result];
 }
 
@@ -779,7 +800,7 @@ async function getUsageOperation(context: IExecuteFunctions, itemIndex: number):
 /* ================================================================== */
 
 const SHOW_TEMPLATE_RENDER = { resource: ['render'], operation: ['template', 'batch'] };
-const SHOW_SINGLE_RENDERS = { resource: ['render'], operation: ['template', 'html', 'markdown', 'carousel'] };
+const SHOW_SINGLE_RENDERS = { resource: ['render'], operation: ['template', 'html', 'markdown', 'carousel', 'einvoice'] };
 
 /* ================================================================== */
 /* Node                                                                */
@@ -830,13 +851,19 @@ export class RenderStamp implements INodeType {
 						name: 'Batch',
 						value: 'batch',
 						description: 'Render one template for many input items with one API call per chunk',
-						action: 'Batch render a template',
+						action: 'Batch render template',
 					},
 					{
 						name: 'Carousel',
 						value: 'carousel',
 						description: 'Turn 1-10 slides into a LinkedIn PDF or one PNG per slide',
-						action: 'Render a carousel',
+						action: 'Render carousel',
+					},
+					{
+						name: 'EU E-Invoice',
+						value: 'einvoice',
+						description: 'Generate a Factur-X / ZUGFeRD PDF/A-3B (with optional Swiss QR-bill) or XRechnung 3.0 XML',
+						action: 'Render EU e-invoice',
 					},
 					{
 						name: 'HTML',
@@ -848,13 +875,13 @@ export class RenderStamp implements INodeType {
 						name: 'Markdown',
 						value: 'markdown',
 						description: 'Turn Markdown into a themed, print-ready PDF or PNG',
-						action: 'Render markdown',
+						action: 'Render Markdown',
 					},
 					{
 						name: 'Template',
 						value: 'template',
 						description: 'Fill a template with data and render it to a PDF or image',
-						action: 'Render a template',
+						action: 'Render template',
 					},
 				],
 				default: 'template',
@@ -870,7 +897,7 @@ export class RenderStamp implements INodeType {
 						name: 'Get',
 						value: 'get',
 						description: 'Get a template with its variables schema and sample data',
-						action: 'Get a template',
+						action: 'Get template',
 					},
 					{
 						name: 'Get Many',
@@ -898,6 +925,36 @@ export class RenderStamp implements INodeType {
 				default: 'getUsage',
 			},
 
+			/* ---------------------------- EU E-Invoice ---------------------------- */
+			{
+				displayName: 'Standard',
+				name: 'einvoiceStandard',
+				type: 'options',
+				options: [
+					{ name: 'Factur-X (PDF/A-3B)', value: 'factur-x' },
+					{ name: 'XRechnung 3.0 (XML)', value: 'xrechnung_xml' },
+					{ name: 'ZUGFeRD (PDF/A-3B)', value: 'zugferd' },
+				],
+				default: 'factur-x',
+				displayOptions: { show: { resource: ['render'], operation: ['einvoice'] } },
+			},
+			{
+				displayName: 'Invoice (JSON)',
+				name: 'invoiceJson',
+				type: 'json',
+				required: true,
+				default: '{"invoice_number":"INV-2026-001","issue_date":"2026-12-18","currency":"EUR","profile":"EN16931","buyer_reference":"04011000-12345-67","seller":{"name":"Acme GmbH","vat_id":"DE123456789","street":"Friedrichstr. 10","postal_code":"10117","city":"Berlin","country_code":"DE","email":"billing@acme.de","iban":"DE89370400440532013000"},"buyer":{"name":"Client SAS","street":"Rue de Rivoli 1","postal_code":"75001","city":"Paris","country_code":"FR"},"items":[{"description":"Consulting","quantity":1,"unit_price":1000,"vat_rate":19}]}',
+				description: 'Structured EU E-Invoice payload (invoice_number, issue_date, seller, buyer, items, swiss_qr_bill)',
+				displayOptions: { show: { resource: ['render'], operation: ['einvoice'] } },
+			},
+			{
+				displayName: 'Zero Retention',
+				name: 'einvoiceZeroRetention',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to stream the PDF/XML back without storing it in RenderStamp',
+				displayOptions: { show: { resource: ['render'], operation: ['einvoice'] } },
+			},
 			/* ---------------------------- Template ID ---------------------------- */
 			{
 				displayName: 'Template Name or ID',
@@ -951,7 +1008,7 @@ export class RenderStamp implements INodeType {
 								name: 'name',
 								type: 'string',
 								default: '',
-								placeholder: 'client.name',
+								placeholder: 'e.g. client.name',
 								description: 'Variable name. Use dots for nested values, such as client.name.',
 							},
 							{
@@ -988,7 +1045,7 @@ export class RenderStamp implements INodeType {
 				typeOptions: { rows: 10 },
 				required: true,
 				default: '',
-				placeholder: '<h1>Hello {{name}}</h1>',
+				placeholder: 'e.g. <h1>Hello {{name}}</h1>',
 				description: 'HTML document or fragment (max 512 KB). External images and fonts must use public https:// URLs.',
 				displayOptions: { show: { resource: ['render'], operation: ['html'] } },
 			},
@@ -1022,7 +1079,7 @@ export class RenderStamp implements INodeType {
 				typeOptions: { rows: 12 },
 				required: true,
 				default: '',
-				placeholder: '# Weekly report',
+				placeholder: 'e.g. # Weekly report',
 				description: 'Markdown source with headings, lists, tables, code blocks, quotes and https images (max 512 KB)',
 				displayOptions: { show: { resource: ['render'], operation: ['markdown'] } },
 			},
@@ -1119,7 +1176,7 @@ export class RenderStamp implements INodeType {
 								name: 'imageUrl',
 								type: 'string',
 								default: '',
-								placeholder: 'https://example.com/image.png',
+								placeholder: 'e.g. https://example.com/image.png',
 							},
 						],
 					},
@@ -1145,7 +1202,7 @@ export class RenderStamp implements INodeType {
 				name: 'authorHandle',
 				type: 'string',
 				default: '',
-				placeholder: '@yourname',
+				placeholder: 'e.g. @yourname',
 				displayOptions: { show: { resource: ['render'], operation: ['carousel'] } },
 			},
 			{
@@ -1230,7 +1287,7 @@ export class RenderStamp implements INodeType {
 						name: 'fileName',
 						type: 'string',
 						default: '',
-						placeholder: 'invoice-2026-0142.pdf',
+						placeholder: 'e.g. invoice-2026-0142.pdf',
 						description: 'File name for binary output (letters, digits, dots, dashes and underscores)',
 						displayOptions: { show: { '/operation': ['template', 'html', 'markdown'] } },
 					},
@@ -1261,7 +1318,7 @@ export class RenderStamp implements INodeType {
 						name: 'margin',
 						type: 'string',
 						default: '',
-						placeholder: '12mm',
+						placeholder: 'e.g. 12mm',
 						description: 'PDF page margin on all sides as a CSS length, such as 12mm, 0.5in or 24px',
 					},
 					{
@@ -1331,7 +1388,7 @@ export class RenderStamp implements INodeType {
 						name: 'webhookUrl',
 						type: 'string',
 						default: '',
-						placeholder: 'https://example.com/hooks/renderstamp',
+						placeholder: 'e.g. https://example.com/hooks/renderstamp',
 						description: 'Public https:// URL that receives a signed batch.completed event per chunk',
 						displayOptions: { show: { '/operation': ['batch'] } },
 					},
@@ -1410,7 +1467,7 @@ export class RenderStamp implements INodeType {
 						name: 'category',
 						type: 'string',
 						default: '',
-						placeholder: 'invoices',
+						placeholder: 'e.g. invoices',
 					},
 					{
 						displayName: 'Include Built-In Templates',
@@ -1446,7 +1503,7 @@ export class RenderStamp implements INodeType {
 				name: 'simplify',
 				type: 'boolean',
 				default: true,
-				description: 'Whether to leave out the HTML and CSS source to keep the output small',
+				description: 'Whether to return a simplified version of the response instead of the raw data',
 				displayOptions: { show: { resource: ['template'] } },
 			},
 		],
@@ -1512,6 +1569,7 @@ export class RenderStamp implements INodeType {
 				else if (resource === 'render' && operation === 'html') output = await renderHtml(this, itemIndex);
 				else if (resource === 'render' && operation === 'markdown') output = await renderMarkdown(this, itemIndex);
 				else if (resource === 'render' && operation === 'carousel') output = await renderCarousel(this, itemIndex);
+				else if (resource === 'render' && operation === 'einvoice') output = await renderEInvoice(this, itemIndex);
 				else if (resource === 'template' && operation === 'getMany') output = await listTemplatesOperation(this, itemIndex);
 				else if (resource === 'template' && operation === 'get') output = await getTemplateOperation(this, itemIndex);
 				else if (resource === 'account' && operation === 'getUsage') output = await getUsageOperation(this, itemIndex);

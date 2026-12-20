@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/n8n-nodes-renderstamp)](https://www.npmjs.com/package/n8n-nodes-renderstamp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-Official n8n community node for [RenderStamp](https://renderstamp.com): render branded multi-page PDFs and `@2x` images from templates, raw HTML, Markdown, and LinkedIn carousels straight from your n8n workflows.
+n8n community node, made by RenderStamp, for [RenderStamp](https://renderstamp.com): render branded multi-page PDFs and `@2x` images from templates, raw HTML, Markdown, and LinkedIn carousels straight from your n8n workflows.
 
 ## Installation
 
@@ -22,7 +22,7 @@ Restart your n8n instance after installing.
 
 ## Credentials
 
-1. Create a free API key at <https://renderstamp.com/app/api-keys> (50 renders/month, no credit card).
+1. Create a free API key at <https://renderstamp.com/app/api-keys> (50 credits a month, no credit card).
 2. In n8n, add a **RenderStamp API** credential: paste your `rc_live_...` key and keep the base URL `https://renderstamp.com` (or your own deployment).
 3. Click **Test** — calls `GET /v1/usage` and costs **0 credits**.
 
@@ -35,6 +35,7 @@ Restart your n8n instance after installing.
 | Render | Markdown | `POST /v1/render/markdown` | 1 |
 | Render | Carousel | `POST /v1/render/carousel` | 1 for the full PDF, 1 per PNG slide |
 | Render | Batch | `POST /v1/render/batch` | 1 per item, chunked to your plan limit |
+| Render | EU E-Invoice | `POST /v1/render/einvoice` | 1 (Growth and Scale; 5 sandbox calls a month on Free and Starter) |
 | Template | Get Many / Get | `GET /v1/templates` | 0 |
 | Account | Get Usage | `GET /v1/usage` | 0 |
 
