@@ -24,6 +24,7 @@ import {
 	NodeApiError,
 	NodeConnectionTypes,
 	NodeOperationError,
+	UserError,
 	jsonParse,
 	sleep,
 	type IDataObject,
@@ -162,7 +163,7 @@ function retryAfterSeconds(headers: Record<string, string>, details: unknown): n
 function setPath(target: IDataObject, path: string, value: unknown): void {
 	const parts = path.split('.').map((part) => part.trim());
 	if (parts.some((part) => part.length === 0 || BLOCKED_KEYS.has(part))) {
-		throw new Error(`'${path}' is not a valid field name. Use letters, numbers and dots, such as client.name.`);
+		throw new UserError(`'${path}' is not a valid field name. Use letters, numbers and dots, such as client.name.`);
 	}
 	let cursor: IDataObject = target;
 	for (let index = 0; index < parts.length - 1; index++) {
@@ -334,7 +335,7 @@ function readIntegerOption(raw: IDataObject, name: string, minimum: number, maxi
 	const value = raw[name];
 	if (typeof value !== 'number' || value === 0) return undefined;
 	if (!Number.isInteger(value) || value < minimum || value > maximum) {
-		throw new Error(`Option '${name}' must be an integer from ${minimum} to ${maximum}, or 0 to use the default.`);
+		throw new UserError(`Option '${name}' must be an integer from ${minimum} to ${maximum}, or 0 to use the default.`);
 	}
 	return value;
 }
@@ -372,7 +373,7 @@ function applyCommonOptions(body: IDataObject, raw: IDataObject, output: OutputM
 	if (typeof raw.cache === 'boolean') body.cache = raw.cache;
 	if (raw.zeroRetention === true) {
 		if (output !== 'binary') {
-			throw new Error("Set 'Output' to 'File (Binary Data)' to use 'Zero Retention', because no CDN URL is stored.");
+			throw new UserError("Set 'Output' to 'File (Binary Data)' to use 'Zero Retention', because no CDN URL is stored.");
 		}
 		body.zero_retention = true;
 	}
@@ -863,7 +864,7 @@ export class RenderStamp implements INodeType {
 						name: 'EU E-Invoice',
 						value: 'einvoice',
 						description: 'Generate a Factur-X / ZUGFeRD PDF/A-3B (with optional Swiss QR-bill) or XRechnung 3.0 XML',
-						action: 'Render EU e-invoice',
+						action: 'Render electronic invoice',
 					},
 					{
 						name: 'HTML',
@@ -875,7 +876,7 @@ export class RenderStamp implements INodeType {
 						name: 'Markdown',
 						value: 'markdown',
 						description: 'Turn Markdown into a themed, print-ready PDF or PNG',
-						action: 'Render Markdown',
+						action: 'Render markdown',
 					},
 					{
 						name: 'Template',
@@ -987,7 +988,7 @@ export class RenderStamp implements INodeType {
 				name: 'dataJson',
 				type: 'json',
 				default: '{}',
-				description: 'Values for the template variables, for example {"recipient_name": "{{ $json.name }}"}',
+				description: 'Values for the template variables, for example {"recipient_name": "Jane Doe"}',
 				displayOptions: { show: { ...SHOW_TEMPLATE_RENDER, dataMode: ['json'] } },
 			},
 			{
@@ -1026,10 +1027,10 @@ export class RenderStamp implements INodeType {
 				name: 'format',
 				type: 'options',
 				options: [
-					{ name: 'Template Default', value: '' },
 					{ name: 'JPEG', value: 'jpeg' },
 					{ name: 'PDF', value: 'pdf' },
 					{ name: 'PNG', value: 'png' },
+					{ name: 'Template Default', value: '' },
 					{ name: 'WebP', value: 'webp' },
 				],
 				default: '',
@@ -1143,13 +1144,6 @@ export class RenderStamp implements INodeType {
 						displayName: 'Slide',
 						values: [
 							{
-								displayName: 'Headline',
-								name: 'headline',
-								type: 'string',
-								default: '',
-								description: 'Big hook headline (max 200 characters)',
-							},
-							{
 								displayName: 'Badge',
 								name: 'badge',
 								type: 'string',
@@ -1164,12 +1158,11 @@ export class RenderStamp implements INodeType {
 								default: '',
 							},
 							{
-								displayName: 'Points',
-								name: 'points',
+								displayName: 'Headline',
+								name: 'headline',
 								type: 'string',
-								typeOptions: { rows: 4 },
 								default: '',
-								description: 'Numbered key points, one per line (up to 6)',
+								description: 'Big hook headline (max 200 characters)',
 							},
 							{
 								displayName: 'Image URL',
@@ -1177,6 +1170,14 @@ export class RenderStamp implements INodeType {
 								type: 'string',
 								default: '',
 								placeholder: 'e.g. https://example.com/image.png',
+							},
+							{
+								displayName: 'Points',
+								name: 'points',
+								type: 'string',
+								typeOptions: { rows: 4 },
+								default: '',
+								description: 'Numbered key points, one per line (up to 6)',
 							},
 						],
 					},
@@ -1255,7 +1256,7 @@ export class RenderStamp implements INodeType {
 				type: 'string',
 				required: true,
 				default: 'data',
-				description: 'Name of the binary field for the file. PNG carousels use <field>_1, <field>_2 and so on.',
+				description: 'Name of the binary field for the file. PNG carousels add _1, _2 and so on to the name.',
 				displayOptions: { show: { ...SHOW_SINGLE_RENDERS, output: ['binary'] } },
 			},
 
@@ -1296,7 +1297,7 @@ export class RenderStamp implements INodeType {
 						name: 'fullPage',
 						type: 'boolean',
 						default: false,
-						description: 'Not supported yet; the API returns a warning and captures the requested viewport',
+						description: 'Whether to capture the full page. Not supported yet: the API returns a warning and captures the viewport.',
 					},
 					{
 						displayName: 'Height',
@@ -1326,7 +1327,7 @@ export class RenderStamp implements INodeType {
 						name: 'omitBackground',
 						type: 'boolean',
 						default: false,
-						description: 'Not supported yet; the API returns a warning and renders backgrounds',
+						description: 'Whether to omit the background. Not supported yet: the API returns a warning and renders backgrounds.',
 					},
 					{
 						displayName: 'Page Format',
